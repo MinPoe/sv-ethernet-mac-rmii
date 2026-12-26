@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y git autoconf flex bison libfl-dev \
-            ccache numactl perl python3 make g++ z3
+            ccache numactl perl python3 make g++ z3 help2man
 
       - name: cache verilator build
         uses: actions/cache@v4
@@ -33,8 +33,7 @@ jobs:
           git checkout v$VERILATOR_VERSION
           autoconf
           ./configure --prefix=/opt/verilator
-          make -j$(nproc) verilator_bin
-          make -j$(nproc) verilator_bin_dbg
+          make -j$(nproc)
           make install
 
       - name: add verilator to path
