@@ -72,9 +72,16 @@ module rx_ctrl (
   // address match
   logic [47:0] rx_da;
   logic da_match;
+  `ifdef BUG_DA_FILTER
+  // inverted: drops matching frames, accepts mismatches
+  assign da_match = !promisc &&
+                    (rx_da != mac_addr) &&
+                    (rx_da != 48'hFFFF_FFFF_FFFF);
+  `else
   assign da_match = promisc ||
                     (rx_da == mac_addr) ||
                     (rx_da == 48'hFFFF_FFFF_FFFF);
+  `endif
 
   logic eof;
   assign eof = line_active_d && !line_active;

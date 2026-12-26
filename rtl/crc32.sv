@@ -12,7 +12,11 @@ module crc32 (
   output logic [31:0] crc
 );
 
+  `ifdef BUG_CRC_INIT
+  localparam logic [31:0] CRC_INIT = 32'h0000_0000; // wrong init
+  `else
   localparam logic [31:0] CRC_INIT = 32'hFFFF_FFFF;
+  `endif
 
   /* byte-fold function */
   // reflected form: XOR byte into low 8 bits, shift right, poly 0xEDB88320

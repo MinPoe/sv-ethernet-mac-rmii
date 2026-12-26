@@ -26,8 +26,16 @@ module tx_ctrl (
 
   localparam logic [31:0] CRC_XOR = 32'hFFFF_FFFF;
   localparam int PRE_LEN = 7; // preamble bytes (0x55)
+  `ifdef BUG_PAD_OFFBY1
+  localparam int MIN_BODY = 59; // off-by-one: pads to 59 instead of 60
+  `else
   localparam int MIN_BODY = 60; // min frame before FCS (DA+SA+type+payload)
+  `endif
+  `ifdef BUG_IFG_SHORT
+  localparam int IFG_CLKS = 20; // way too short, violates 96 bit-time minimum
+  `else
   localparam int IFG_CLKS = 51; // 96 bit times on pins (48 clocks + 3 for rmii_tx pipeline)
+  `endif
 
   typedef enum logic [2:0] {
     S_IDLE, S_PRE, S_SFD, S_BODY, S_PAD, S_FCS, S_IFG
@@ -184,12 +192,22 @@ module tx_ctrl (
       S_FCS: begin
         tx_valid = 1'b1;
         tx_last  = (fcs_idx == 2'd3);
+        `ifdef BUG_FCS_FLIP
+        // reversed byte order - FCS wrong on the wire
+        case (fcs_idx)
+          2'd0: tx_data = fcs[31:24];
+          2'd1: tx_data = fcs[23:16];
+          2'd2: tx_data = fcs[15:8];
+          2'd3: tx_data = fcs[7:0];
+        endcase
+        `else
         case (fcs_idx)
           2'd0: tx_data = fcs[7:0];
           2'd1: tx_data = fcs[15:8];
           2'd2: tx_data = fcs[23:16];
           2'd3: tx_data = fcs[31:24];
         endcase
+        `endif
       end
 
       S_IFG: begin
