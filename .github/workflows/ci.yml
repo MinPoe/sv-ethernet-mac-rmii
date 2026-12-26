@@ -33,7 +33,8 @@ jobs:
           git checkout v$VERILATOR_VERSION
           autoconf
           ./configure --prefix=/opt/verilator
-          make -j$(nproc) verilator_bin verilator_bin_dbg
+          make -j$(nproc) verilator_bin
+          make -j$(nproc) verilator_bin_dbg
           make install
 
       - name: add verilator to path
