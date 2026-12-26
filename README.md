@@ -49,7 +49,7 @@ MAC address) and read-only event counters over a simple write/read bus.
 ## Verification
 
 UVM testbench with 7 test classes, run on Verilator 5.054. Each test runs
-over multiple seeds (`N_SEEDS`, default 5) via `+verilator+seed+N`. The
+over multiple seeds (`N_SEEDS`, default 20) via `+verilator+seed+N`. The
 regression script detects UVM errors in the report summary and exits non-zero
 on any failure.
 
@@ -71,8 +71,8 @@ test:
 - AXI-Stream tvalid hold, tdata/tlast/tuser stability while waiting for
   tready, tlast only with tvalid (5 properties, checked on both TX input
   and RX output interfaces)
-- RMII TX inter-frame gap (tx_en stays low for at least 42 cycles after
-  deassertion)
+- RMII TX inter-frame gap (tx_en stays low for at least 47 RMII cycles
+  after deassertion, enforcing the 96 bit-time minimum per IEEE 802.3)
 
 ### Coverage
 
@@ -84,34 +84,45 @@ can't also be 1500 bytes).
 ### Regression output
 
 ```
-$ N_SEEDS=5 bash sim/run_all.sh
+$ bash sim/run_all.sh
 
---- eth_rx_rand_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_rx_rand_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_rx_corner_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_rx_corner_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_rx_err_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_rx_err_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_tx_rand_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_tx_rand_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_tx_corner_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_tx_corner_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_rx_bp_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_rx_bp_test (20 seeds) ---
+  all 20 seeds passed
 
---- eth_full_test (5 seeds) ---
-  all 5 seeds passed
+--- eth_full_test (20 seeds) ---
+  all 20 seeds passed
 
-=== Results: 35/35 passed, 0 failed (7 tests x 5 seeds) ===
+=== Results: 140/140 passed, 0 failed (7 tests x 20 seeds) ===
 
 === Merged Coverage ===
   covergroup : 100.0% (   55/   55)
 ```
+
+### TX IFG bug fix
+
+The original `tx_ctrl` used `IFG_CLKS = 48`, expecting 48 RMII cycles of
+idle between frames (96 bit times per IEEE 802.3). In practice the gap on
+the RMII pins was only 45 cycles - `rmii_tx` takes 3 extra cycles to shift
+out the last byte after `tx_ctrl` enters `S_IFG`, and the counter starts
+from the state machine transition, not the pin edge. Fixed by setting
+`IFG_CLKS = 51` so the actual pin-level gap is 48 cycles. The SVA
+`ap_tx_ifg` catches this: it fails with the old value and passes with the
+fix applied.
 
 ### Testbench structure
 
@@ -133,7 +144,7 @@ $ N_SEEDS=5 bash sim/run_all.sh
 
 | Resource | Used | Available | % |
 |----------|------|-----------|---|
-| ALMs | 419 | 32,070 | 1% |
+| ALMs | 418 | 32,070 | 1% |
 | Registers | 587 | 64,140 | <1% |
 | M10K blocks | 16 | 397 | 4% |
 | DSP blocks | 0 | 87 | 0% |
@@ -156,7 +167,7 @@ The RX frame buffers (8 x 2048 bytes) are inferred as M10K block RAM.
 export UVM_SRC=/path/to/uvm-core/src
 bash sim/build_verilator.sh              # builds + runs eth_rx_rand_test
 bash sim/build_verilator.sh eth_full_test 42  # specific test + seed
-N_SEEDS=10 bash sim/run_all.sh           # all 7 tests x 10 seeds, merged coverage
+bash sim/run_all.sh                      # all 7 tests x 20 seeds, merged coverage
 ```
 
 ### Synthesis

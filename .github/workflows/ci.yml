@@ -1,0 +1,55 @@
+name: Verilator CI
+
+on: [push, pull_request]
+
+jobs:
+  lint-and-regress:
+    runs-on: ubuntu-latest
+
+    env:
+      VERILATOR_VERSION: "5.054"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git autoconf flex bison libfl-dev \
+            ccache numactl perl python3 make g++ z3
+
+      - name: cache verilator build
+        uses: actions/cache@v4
+        id: cache-verilator
+        with:
+          path: /opt/verilator
+          key: verilator-${{ env.VERILATOR_VERSION }}
+
+      - name: build verilator
+        if: steps.cache-verilator.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/verilator/verilator.git /tmp/verilator
+          cd /tmp/verilator
+          git checkout v$VERILATOR_VERSION
+          autoconf
+          ./configure --prefix=/opt/verilator
+          make -j$(nproc)
+          make install
+
+      - name: add verilator to path
+        run: echo "/opt/verilator/bin" >> "$GITHUB_PATH"
+
+      - name: fetch uvm-core
+        run: |
+          git clone --depth 1 https://github.com/accellera-official/uvm-core.git /tmp/uvm-core
+
+      - name: verilator lint
+        env:
+          UVM_SRC: /tmp/uvm-core/src
+        run: bash sim/build_verilator.sh
+
+      - name: regression (5 seeds)
+        env:
+          UVM_SRC: /tmp/uvm-core/src
+          N_SEEDS: "5"
+        run: bash sim/run_all.sh

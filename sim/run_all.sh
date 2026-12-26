@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SIM="$ROOT/sim/obj/sim"
 COV_DIR="$ROOT/sim/cov"
 LOG_DIR="$ROOT/sim/logs"
-N_SEEDS="${N_SEEDS:-5}"
+N_SEEDS="${N_SEEDS:-20}"
 
 TESTS=(
   eth_rx_rand_test
